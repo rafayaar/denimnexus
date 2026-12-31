@@ -24,9 +24,9 @@ td input{width:100%;min-width:90px}td:nth-child(2) input{min-width:300px}td:nth-
 <div class="g"><label class="c in"><small>Order size (pcs)</small><input id="os" type="number" min="0"></label><label class="c in"><small>Planned output per day (pcs)</small><input id="po" type="number" min="0"></label><label class="c in"><small>Cost Per Minute (CPM), optional</small><input id="cpm" type="number" min="0" step="0.001"></label></div>
 <div id="msg" role="status"></div><div class="g" id="k"></div><div class="c" id="cm" style="max-width:360px;margin:12px auto 0;text-align:center;border:2px solid var(--stitch)"></div>
 <h2>Machines by section</h2><div class="g" id="s"></div>
-<h2>Operations</h2><div class="w"><table><thead><tr><th>Placement<th>Operation<th>Section<th>Machine or manual<th>Machine type<th>SAM<th>Proposed machines<th></thead><tbody id="t"></tbody></table></div>
+<h2>Operations</h2><p><b>Section:</b> SMALL PART, FRONT, BACK or ASSEMBLY. <b>Machine or manual:</b> MACHINE OPERATION or HELPER OPERATION (manual work). <b>SAM:</b> a number above 0.</p><div class="w"><table><thead><tr><th>Placement<th>Operation<th>Section<th>Machine or manual<th>Machine type<th>SAM<th>Proposed machines<th></thead><tbody id="t"></tbody></table></div>
 <p><button id="add">Add operation</button> <button id="clr">Clear all operations</button> <button id="res">Restore Excel data</button></p>
-<details><summary>Paste operations from Excel</summary><p>Copy columns A to F (without headings) and paste below. This replaces the current list.</p><textarea id="px"></textarea><button id="load">Load pasted operations</button></details>
+<details id="pd"><summary>Paste operations from Excel (read the format first)</summary><p>Copy 6 columns in this order, without headings. This replaces the current list.</p><ul><li><b>A Placement</b>: any text</li><li><b>B Operation</b>: any text</li><li><b>C Section</b>: SMALL PART, FRONT, BACK or ASSEMBLY</li><li><b>D Machine or manual</b>: MACHINE OPERATION or HELPER OPERATION (manual work)</li><li><b>E Machine type</b>: any text; write MANUAL for manual work</li><li><b>F SAM</b>: a number above 0, such as 0.35</li></ul><textarea id="px"></textarea><button id="load">Load pasted operations</button><div id="pe" role="alert" style="color:#c0392b;font-weight:700"></div></details>
 <details><summary>How it calculates</summary><p>The app tests a series of line sizes and takes the highest one whose daily output does not exceed the plan, based on a 480-minute shift and each operation’s SAM.</p></details>
 </main>
 <script>
@@ -53,17 +53,23 @@ function show(){
 }
 const esc=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
 function draw(){
+ if(!st.r.length)st.r=[['','',S[0],T[0],'','']];
  $('os').value=st.os;$('po').value=st.po;$('cpm').value=st.cpm??'';
  $('t').innerHTML=st.r.map((r,j)=>'<tr>'+[0,1,2,3,4,5].map(k=>{const a=`data-j="${j}" data-k="${k}" aria-label="Row ${j+1} column ${k+1}"`,o=k==2?S:k==3?T:null;
-  return'<td>'+(o?`<select ${a}>${[...new Set([...o,U(r[k])])].map(x=>`<option ${x===U(r[k])?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input ${a} value="${esc(r[k])}" ${k==5?'type="number" step="0.01" min="0"':''}>`)}).join('')+`<td class="h"></td><td><button data-del="${j}" aria-label="Delete row">✕</button>`).join('');
+  return'<td>'+(o?`<select ${a}>${[...new Set([...o,U(r[k])])].map(x=>`<option ${x===U(r[k])?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input ${a} value="${esc(r[k])}" placeholder="${['e.g. SP Back','Operation name','','','e.g. SNL or MANUAL','e.g. 0.35'][k]}" ${k==5?'type="number" step="0.01" min="0"':''}>`)}).join('')+`<td class="h"></td><td><button data-del="${j}" aria-label="Delete row">✕</button>`).join('');
  show()
 }
 document.addEventListener('input',e=>{const t=e.target;if(t.id==='os'||t.id==='po'||t.id==='cpm')st[t.id]=t.value;else if(t.dataset.k)st.r[t.dataset.j][t.dataset.k]=t.value;else return;show()});
 $('t').onclick=e=>{const j=e.target.dataset.del;if(j!=null){st.r.splice(j,1);draw()}};
 $('add').onclick=()=>{if(st.r.length<289){st.r.push(['','',S[0],T[0],'',0]);draw()}};
 let armed;const sure=(btn,fn)=>btn.onclick=()=>{if(armed===btn){armed=null;btn.textContent=btn.dataset.t;fn();draw()}else{armed=btn;btn.dataset.t=btn.dataset.t||btn.textContent;btn.textContent='Click again to confirm'}};
-sure($('clr'),()=>st.r=[]);sure($('res'),()=>st=fresh());
-$('load').onclick=()=>{const r=$('px').value.split('\n').filter(l=>l.trim()).map(l=>{const c=l.split('\t');return[0,1,2,3,4,5].map(k=>(c[k]||'').trim())}).slice(0,289);if(r.length){st.r=r;draw()}};
+sure($('clr'),()=>{st.r=[];$('pd').open=true});sure($('res'),()=>st=fresh());
+const SEC=[/^SMALL( ?PARTS?)?$/,/^FRONT$/,/^BACK$/,/^(ASSEMBLY|ASSY)$/],TYP=[/^(MACHINE|M\/C)( ?(OPERATION|OP))?$/,/^(HELPER|MANUAL)( ?(OPERATION|OP))?$/];
+$('load').onclick=()=>{const r=[],bad=[];$('px').value.split('\n').forEach((l,i)=>{if(!l.trim())return;const c=l.split('\t'),x=[0,1,2,3,4,5].map(k=>(c[k]||'').trim()),s=SEC.findIndex(e=>e.test(U(x[2]))),t=TYP.findIndex(e=>e.test(U(x[3]))),e=[];
+if(s<0)e.push('Section');if(t<0)e.push('Machine or manual');if(!(+x[5]>0))e.push('SAM');
+if(e.length)bad.push('row '+(i+1)+' ('+e.join(', ')+')');else{x[2]=S[s];x[3]=T[t];if(t&&!x[4])x[4]='MANUAL';r.push(x)}});
+const m=bad.length?'Nothing was loaded. Please correct: '+bad.join('; '):r.length>289?'Nothing was loaded. The limit is 289 operations.':r.length?'':'Paste your operations first.';
+$('pe').textContent=m;if(!m){st.r=r;draw()}};
 draw();
 </script>
 
