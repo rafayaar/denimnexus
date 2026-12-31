@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Line planning calculator</title>
+<meta name="claude:search" content="A garment line planning calculator. A planner enters order size, planned daily output and an operation list with SAM, and sees machines per operation, efficiency and section totals. Indigo denim look.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+@import url(https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;700&family=Barlow+Condensed:wght@700&display=swap);
+:root{color-scheme:light;--bg:#eef1f6;--card:#fff;--ink:#14213d;--mute:#5a6780;--line:#d3dae6;--denim:#1f3a68;--stitch:#e0a030;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1626;--card:#172238;--ink:#e8edf7;--mute:#9aa8c4;--line:#2c3a57}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1626;--card:#172238;--ink:#e8edf7;--mute:#9aa8c4;--line:#2c3a57}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px Barlow,system-ui,sans-serif}
+header{background:var(--denim);color:#fff;padding:18px 4vw;border-bottom:3px dashed var(--stitch)}
+h1,.big{font-family:'Barlow Condensed',sans-serif;margin:0;font-size:32px}h2{font-size:18px;margin:22px 0 8px}
+main{padding:0 4vw 30px}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px 12px}.c small{color:var(--mute);display:block}
+.in{border:2px dashed var(--stitch)}input,select,textarea,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:4px 6px}
+.in input{width:100%;font-size:26px;font-weight:700}button{cursor:pointer}textarea{width:100%;height:90px}
+.w{overflow:auto;max-height:70vh;background:var(--card);border:1px solid var(--line)}table{border-collapse:collapse;width:100%}
+th{position:sticky;top:0;background:var(--denim);color:#fff;text-align:left;font-weight:500}th,td{padding:4px 6px;border-bottom:1px solid var(--line)}
+td input{width:100%;min-width:90px}td:nth-child(2) input{min-width:300px}td:nth-child(6) input{min-width:70px;width:80px}.h{font-weight:700;font-size:18px;text-align:center}
+#msg{color:#c0392b;font-weight:700;margin-top:10px}p{color:var(--mute)}
+</style>
+<header><h1>Line planning calculator</h1>Daily output and machine layout, 480-minute shift</header>
+<main>
+<div class="g"><label class="c in"><small>Order size (pcs)</small><input id="os" type="number" min="0"></label><label class="c in"><small>Planned output per day (pcs)</small><input id="po" type="number" min="0"></label></div>
+<div id="msg" role="status"></div><div class="g" id="k"></div>
+<h2>Machines by section</h2><div class="g" id="s"></div>
+<h2>Operations</h2><div class="w"><table><thead><tr><th>Placement<th>Operation<th>Section<th>Machine or manual<th>Machine type<th>SAM<th>Single-operation ratio<th>Proposed machines<th></thead><tbody id="t"></tbody></table></div>
+<p><button id="add">Add operation</button> <button id="clr">Clear all operations</button> <button id="res">Restore Excel data</button></p>
+<details><summary>Paste operations from Excel</summary><p>Copy columns A to F (without headings) and paste below. This replaces the current list.</p><textarea id="px"></textarea><button id="load">Load pasted operations</button></details>
+<details><summary>How it calculates</summary><p>Ratio (G) = SAM ÷ highest SAM. For each step m from 1.1 to 10.0, machines = ROUNDUP(m × G) for every non-helper operation. Efficiency = total (m × G) ÷ total machines. Output = machines × 480 × efficiency ÷ total SAM. The app takes the highest step whose output does not exceed the plan, and proposed machines (H) = ROUNDUP(m × G).</p></details>
+</main>
+<script>
+const D=[["Waist Band Prep","Belt Fusing Attach 2PC","SMALL PART","HELPER OPERATION","MANUAL",0.24],["Loop","Make & Cut Loops-5  ","SMALL PART","MACHINE OPERATION","MLOP",0.15],["SP Back","Back Pocket Hem (CS)","SMALL PART","MACHINE OPERATION","DNCS",0.17],["SP Back","Back Pocket Hem Thread Cutting","SMALL PART","HELPER OPERATION","MANUAL",0.1],["SP Back","Back Pocket Press-1*1","SMALL PART","HELPER OPERATION","MANUAL",0.35],["SP Back","Back Yoke Attach Folder","SMALL PART","MACHINE OPERATION","FOA",0.2],["SP Back","Yoke Top/Folder Thread Cutting.","SMALL PART","HELPER OPERATION","MANUAL",0.15],["SP Back","Seat Seam Attach Folder With Thread Cutting","SMALL PART","MACHINE OPERATION","FOA",0.3],["SP Back","Back Panel O/L For Busted+ Thread Cutting","SMALL PART","MACHINE OPERATION","4TH O/L",0.33],["SP Back","Back Knee Tracing-4 ","SMALL PART","HELPER OPERATION","MANUAL",0.2],["SP Front","Right Fly Box Making & Turning","SMALL PART","MACHINE OPERATION","4TH O/L",0.13],["SP Front","Right & Left Fly O/L","SMALL PART","MACHINE OPERATION","4TH O/L",0.13],["SP Front","Right Fly Secure tacking","SMALL PART","MACHINE OPERATION","SNLS",0.12000000000000001],["SP Front","Watch Pocket Hem (CS)","SMALL PART","MACHINE OPERATION","DNCS",0.06],["SP Front","Watch Pocket Hem Thread Cutting","SMALL PART","HELPER OPERATION","MANUAL",0.05],["SP Front","Watch Pocket Attach Tracing With Notch With Waist Band H/L In Pair","SMALL PART","HELPER OPERATION","MANUAL",0.25],["SP Front","Watch Pocket Attach (DS)","SMALL PART","MACHINE OPERATION","DNLS",0.25],["SP Front","Watch Pocket Close Tacking (Bottom Side)","SMALL PART","MACHINE OPERATION","SNLS",0.1],["SP Front","Facing Trim For Cover Stitch","SMALL PART","MACHINE OPERATION","EDGE CUTTER",0.08],["SP Front","Facing Attach to Pocket Bag (CVR) With Thread Cutting","SMALL PART","MACHINE OPERATION","COVER",0.25],["SP Front","Close Pocket Bag 1pc","SMALL PART","MACHINE OPERATION","4TH O/L",0.19],["SP Front","Top Stitch Pocket Bag 1pc with Turning","SMALL PART","MACHINE OPERATION","SNLS",0.28],["SP Front","Service Stitch at Pocket Bag For Washing","SMALL PART","MACHINE OPERATION","SNLS",0.17],["Back","Back Pocket Attach Tracing (With Scoop & Hip Stitch)","BACK","HELPER OPERATION","MANUAL",0.25],["Back","Yoke High Low & Loop Attach Tracing","BACK","HELPER OPERATION","MANUAL",0.2],["Back","Back Pocket Attach 1st Seam","BACK","MACHINE OPERATION","SNLS",0.75],["Back","Back Pocket Top 2nd Seam","BACK","MACHINE OPERATION","SNLS",0.6],["Back","Back Pocket Bartack with Patch-4","BACK","MACHINE OPERATION","BAR TACK",0.38],["Front","Front Rise O/L","FRONT","MACHINE OPERATION","4TH O/L",0.12],["Front","Join Hang Sewing Tape","FRONT","MACHINE OPERATION","SNLS",0.08],["Front","Hang Sewing With Tape","FRONT","MACHINE OPERATION","DNLS",0.33],["Front","Hang Sewing Tape Cutting","FRONT","HELPER OPERATION","MANUAL",0.1],["Front","Secure Top & Side","FRONT","MACHINE OPERATION","SNLS",0.44],["Front","Shade Label Attach","FRONT","MACHINE OPERATION","SNLS",0.15],["Front","Front Panel O/L for Busted +Thread Cutting","FRONT","MACHINE OPERATION","4TH O/L",0.38],["Front","Zip Attach At Left Fly","FRONT","MACHINE OPERATION","DNLS",0.16],["Front","Left Fly Attach & Edge Stitch","FRONT","MACHINE OPERATION","SNLS",0.25],["Front","J Stitch Tracing","FRONT","HELPER OPERATION","MANUAL",0.12],["Front","J Stitch DS","FRONT","MACHINE OPERATION","DNLS",0.19],["Front","Right Fly Attach & Join Crotch (Tappered)","FRONT","MACHINE OPERATION","SNLS",0.85],["Front","Excess Fly Cutting","FRONT","HELPER OPERATION","MANUAL",0.1],["Front","Fly Bartack-2","FRONT","MACHINE OPERATION","BAR TACK",0.13],["Assembly","Front Knee Tracing-4","ASSEMBLY","HELPER OPERATION","MANUAL",0.2],["Assembly","Matching Front & Back Panels  ","ASSEMBLY","HELPER OPERATION","MANUAL",0.18],["Assembly","Back Rise & Crotch Trimming For Fell Inseam (Front & Back)","ASSEMBLY","HELPER OPERATION","MANUAL",0.2],["Assembly","Inseam Folder Follow Notches Tracing","ASSEMBLY","MACHINE OPERATION","FOA",0.4],["Assembly","Inseam Top/Folder Thread Cutting","ASSEMBLY","HELPER OPERATION","MANUAL",0.25],["Assembly","Outseam Side Tacking ","ASSEMBLY","MACHINE OPERATION","SNLS",0.18],["Assembly","Outseam Busted follow Notches (Bottom Side)","ASSEMBLY","MACHINE OPERATION","SNCS",0.45],["Assembly","Busted Press","ASSEMBLY","HELPER OPERATION","MANUAL",0.35],["Assembly","Waistband Shell Stitch (Complete Fly To Fly)","ASSEMBLY","MACHINE OPERATION","SNCS",0.28],["Assembly","Hip Stitch","ASSEMBLY","MACHINE OPERATION","SN",0.31],["Assembly","Bartack at Hip Stitch-2","ASSEMBLY","MACHINE OPERATION","SNLS",0.15],["Assembly","Waist band Attach Tracing-5","ASSEMBLY","HELPER OPERATION","MANUAL",0.15],["Assembly","Waist Belt High Low Tracing","ASSEMBLY","HELPER OPERATION","MANUAL",0.23],["Assembly","Waistband Matching 2PC","ASSEMBLY","HELPER OPERATION","MANUAL",0.32],["Assembly","Attach Waist band 2PC","ASSEMBLY","MACHINE OPERATION","KANSAI",0.6],["Assembly","Wasitband Cutting","ASSEMBLY","HELPER OPERATION","MANUAL",0.11],["Assembly","Garment Turning with Checking","ASSEMBLY","HELPER OPERATION","MANUAL",0.14],["Assembly","Chain Opening -2*2","ASSEMBLY","HELPER OPERATION","MANUAL",0.32],["Assembly","Close Band End High Low Tracing","ASSEMBLY","HELPER OPERATION","MANUAL",0.18],["Assembly","Close Band End U Shape 2Pc (Sandwitch)","ASSEMBLY","MACHINE OPERATION","SNLS",0.6],["Assembly","Bottom Hem (1cm & Busted)","ASSEMBLY","MACHINE OPERATION","SNLS",0.55],["Assembly","Loop Attach -5 with Patches-2","ASSEMBLY","MACHINE OPERATION","BAR TACK",0.83],["Assembly","Waist band Button Hole","ASSEMBLY","MACHINE OPERATION","KEY HOLE",0.12],["Assembly","Final Trimming+Zip Closing","ASSEMBLY","HELPER OPERATION","MANUAL",0.25]],S=['SMALL PART','FRONT','BACK','ASSEMBLY'],T=['MACHINE OPERATION','HELPER OPERATION'],$=i=>document.getElementById(i);
+const fresh=()=>({os:150000,po:2500,r:D.map(r=>[...r])});let st=fresh();
+try{const x=JSON.parse(localStorage.getItem('lp'));if(x&&x.r)st=x}catch(e){}
+const up=x=>Math.ceil(+x.toPrecision(15)),U=x=>String(x).trim().toUpperCase();
+function calc(rows,plan){
+ const max=Math.max(0,...rows.map(r=>+r[5]||0)),sam=rows.reduce((a,r)=>a+(+r[5]||0),0),G=rows.map(r=>max?(+r[5]||0)/max:0),mach=rows.map(r=>U(r[3])!=='HELPER OPERATION');
+ let best=null,first=null;
+ for(let i=0,m=1.1;i<90&&max;i++,m+=0.1){let n=0,b=0;G.forEach((g,j)=>{if(mach[j]){n+=up(g*m);b+=g*m}});if(!n)break;
+  const L={m,eff:b/n,out:n*480*(b/n)/sam};first=first||L;if(L.out<=plan)best=L;}
+ return{G,sam,best,first,H:G.map((g,j)=>best&&mach[j]?up(best.m*g):null),msam:rows.reduce((a,r)=>a+(U(r[4])!=='MANUAL'?+r[5]||0:0),0)}
+}
+const card=(l,v)=>`<div class="c"><small>${l}</small><div class="big">${v}</div></div>`;
+function show(){
+ const c=calc(st.r,+st.po),b=c.best,by=S.map(s=>st.r.reduce((a,r,j)=>a+(U(r[2])===s?c.H[j]||0:0),0)),pc=x=>b?(x*100).toFixed(1)+'%':'–';
+ $('msg').textContent=b?(b.m>9.95&&+st.po>b.out*1.001?'The plan is above the calculator’s highest step. Showing the maximum.':''):c.first?`Planned output is too low. Enter at least ${Math.ceil(c.first.out)} pcs.`:'Add machine operations with SAM to see a result.';
+ $('k').innerHTML=card('Actual output per day',b?Math.floor(b.out).toLocaleString():'–')+card('Achieved efficiency',pc(b&&b.eff))+card('Efficiency loss',pc(b&&1-b.eff))+card('Total machines engaged',b?c.H.reduce((a,x)=>a+x,0):'–')+card('Total SAM',c.sam.toFixed(2))+card('Machine SAM',c.msam.toFixed(2))+card('Days to finish order (added)',b&&+st.os?Math.ceil(st.os/b.out):'–');
+ $('s').innerHTML=S.map((s,i)=>card(s[0]+s.slice(1).toLowerCase(),b?by[i]:'–')).join('')+card('Machines per line (front + back + assembly)',b?by[1]+by[2]+by[3]:'–');
+ [...$('t').rows].forEach((tr,j)=>{tr.cells[6].textContent=c.G[j].toFixed(3);tr.cells[7].textContent=c.H[j]??'–'});
+ try{localStorage.setItem('lp',JSON.stringify(st))}catch(e){}
+}
+const esc=v=>String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+function draw(){
+ $('os').value=st.os;$('po').value=st.po;
+ $('t').innerHTML=st.r.map((r,j)=>'<tr>'+[0,1,2,3,4,5].map(k=>{const a=`data-j="${j}" data-k="${k}" aria-label="Row ${j+1} column ${k+1}"`,o=k==2?S:k==3?T:null;
+  return'<td>'+(o?`<select ${a}>${[...new Set([...o,U(r[k])])].map(x=>`<option ${x===U(r[k])?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input ${a} value="${esc(r[k])}" ${k==5?'type="number" step="0.01" min="0"':''}>`)}).join('')+`<td></td><td class="h"></td><td><button data-del="${j}" aria-label="Delete row">✕</button>`).join('');
+ show()
+}
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='os'||t.id==='po')st[t.id]=t.value;else if(t.dataset.k)st.r[t.dataset.j][t.dataset.k]=t.value;else return;show()});
+$('t').onclick=e=>{const j=e.target.dataset.del;if(j!=null){st.r.splice(j,1);draw()}};
+$('add').onclick=()=>{if(st.r.length<289){st.r.push(['','',S[0],T[0],'',0]);draw()}};
+let armed;const sure=(btn,fn)=>btn.onclick=()=>{if(armed===btn){armed=null;btn.textContent=btn.dataset.t;fn();draw()}else{armed=btn;btn.dataset.t=btn.dataset.t||btn.textContent;btn.textContent='Click again to confirm'}};
+sure($('clr'),()=>st.r=[]);sure($('res'),()=>st=fresh());
+$('load').onclick=()=>{const r=$('px').value.split('\n').filter(l=>l.trim()).map(l=>{const c=l.split('\t');return[0,1,2,3,4,5].map(k=>(c[k]||'').trim())}).slice(0,289);if(r.length){st.r=r;draw()}};
+draw();
+</script>
+
+</body></html>
